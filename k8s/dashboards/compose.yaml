@@ -1,0 +1,63 @@
+name: k8s-dashboards
+services:
+  db:
+    image: mariadb:11.3.2
+    environment:
+      MARIADB_DATABASE: kuboard
+      MARIADB_USER: kuboard
+      MARIADB_PASSWORD: ${DASHBOARD_PASSWORD:?}
+      MARIADB_ROOT_PASSWORD: ${DASHBOARD_PASSWORD:?}
+    volumes: [kuboard-db:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      retries: 40
+  kuboard:
+    image: eipwork/kuboard:v4
+    environment:
+      DB_DRIVER: org.mariadb.jdbc.Driver
+      DB_URL: jdbc:mariadb://db:3306/kuboard?serverTimezone=Asia/Shanghai
+      DB_USERNAME: kuboard
+      DB_PASSWORD: ${DASHBOARD_PASSWORD:?}
+    ports: ["18000:80"]
+    depends_on:
+      db: {condition: service_healthy}
+  portainer:
+    image: portainer/portainer-ce:lts
+    ports: ["19443:9443"]
+    volumes: [portainer:/data, /var/run/docker.sock:/var/run/docker.sock]
+  kubepi:
+    image: 1panel/kubepi:v2.0.3
+    ports: ["18082:80"]
+    volumes: [kubepi:/var/lib/kubepi]
+  k8m:
+    image: registry.cn-hangzhou.aliyuncs.com/minik8m/k8m:v0.27.0
+    ports: ["13618:3618"]
+    volumes: [k8m:/app/data, ./runtime/kubeconfig:/root/.kube/config:ro]
+    command: ["--connect-cluster"]
+  k8s-admin-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: k8sadmin
+      POSTGRES_DB: k8sadmin
+      POSTGRES_PASSWORD: ${DASHBOARD_PASSWORD:?}
+    volumes: [k8s-admin-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U k8sadmin"]
+      interval: 5s
+      retries: 30
+  k8s-admin:
+    image: twwch/k8s-admin:0.0.3
+    ports: ["18083:3000"]
+    environment:
+      DATABASE_URL: postgres://k8sadmin:${DASHBOARD_PASSWORD:?}@k8s-admin-db:5432/k8sadmin
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+    depends_on:
+      k8s-admin-db: {condition: service_healthy}
+volumes:
+  kuboard-db:
+  portainer:
+  kubepi:
+  k8m:
+  k8s-admin-db:
