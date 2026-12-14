@@ -1,0 +1,11 @@
+[package]
+name = "lor-recovered"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Read-only Rust reconstruction of selected Lorica 0.28.0 mount data and logic"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
